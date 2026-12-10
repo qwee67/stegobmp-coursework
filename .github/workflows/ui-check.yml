@@ -19,9 +19,10 @@ jobs:
           chmod +x project/gradlew
           cd project
           ./gradlew jar
-      - name: Inspect application window
+      - name: Exercise application window
         run: |
           mkdir -p captures
+          magick -size 320x240 gradient:skyblue-white -fill darkgreen -draw 'rectangle 0,180 319,239' -fill orange -draw 'circle 260,50 285,50' BMP3:/tmp/original.bmp
           Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
           export DISPLAY=:99
           sleep 2
@@ -31,8 +32,33 @@ jobs:
           kill -0 $APP_PID
           WINDOW_ID=$(xdotool search --onlyvisible --name 'Стеганография BMP' | head -n 1)
           test -n "$WINDOW_ID"
+          xdotool mousemove --window "$WINDOW_ID" 300 20 click 1 type /tmp/original.bmp
+          xdotool mousemove --window "$WINDOW_ID" 300 54 click 1 type /tmp/embedded.bmp
+          xdotool mousemove --window "$WINDOW_ID" 80 757 click 1
+          sleep 2
+          printf 'Проверка вложения текста методом НЗБ' | xclip -selection clipboard
+          xdotool mousemove --window "$WINDOW_ID" 100 695 click 1 key ctrl+v
+          sleep 1
           xdotool mousemove 1200 850
-          import -window "$WINDOW_ID" captures/01-start.png
+          import -window "$WINDOW_ID" captures/01-original.png
+          xdotool mousemove --window "$WINDOW_ID" 265 757 click 1
+          sleep 3
+          xdotool mousemove 1200 850
+          import -window "$WINDOW_ID" captures/02-embedded.png
+          test -s /tmp/embedded.bmp
+          xdotool mousemove --window "$WINDOW_ID" 100 695 click 1 key ctrl+a BackSpace
+          xdotool mousemove --window "$WINDOW_ID" 480 757 click 1
+          sleep 3
+          xdotool mousemove 1200 850
+          import -window "$WINDOW_ID" captures/03-extracted.png
+          xdotool mousemove --window "$WINDOW_ID" 300 54 click 1 key ctrl+a type /tmp/original.bmp
+          xdotool mousemove --window "$WINDOW_ID" 265 757 click 1
+          sleep 2
+          xdotool mousemove 1200 850
+          import -window root captures/04-error.png
+          cp /tmp/original.bmp captures/original.bmp
+          cp /tmp/embedded.bmp captures/embedded.bmp
+          grep 'Сообщение извлечено' captures/application.log
           kill $APP_PID
       - uses: actions/upload-artifact@v4
         if: always()
