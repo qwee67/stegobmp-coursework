@@ -9,17 +9,25 @@ import java.util.Arrays;
 
 /** Встраивание в младшие биты компонент R, G, B; сигнатура и длина — 8 байт. */
 public final class StegoCodec {
+    /** Сигнатура встроенного формата. */
     private static final byte[] MAGIC = { 'L', 'S', 'B', '1' };
+    /** Размер сигнатуры и длины сообщения в байтах. */
     private static final int HEADER_BYTES = 8;
     /** Запрет создания экземпляра служебного класса. */
     private StegoCodec() { }
 
-    /** Рассчитывает максимальный размер полезного текста в байтах. */
+    /** Рассчитывает максимальный размер полезного текста в байтах.
+     * @param image изображение-контейнер
+     * @return доступное число байтов */
     public static long capacityBytes(BufferedImage image) {
         return Math.max(0L, ((long) image.getWidth() * image.getHeight() * 3 / 8) - HEADER_BYTES);
     }
 
-    /** Встраивает строку UTF-8 в копию изображения при наличии места. */
+    /** Встраивает строку UTF-8 в копию изображения при наличии места.
+     * @param input исходное изображение
+     * @param text встраиваемая строка
+     * @return копия изображения с сообщением
+     * @throws IOException если изображение слишком мало */
     public static BufferedImage embed(BufferedImage input, String text) throws IOException {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
         if (data.length > capacityBytes(input)) throw new IOException("Текст слишком длинный для этого изображения.");
@@ -46,7 +54,10 @@ public final class StegoCodec {
         return result;
     }
 
-    /** Проверяет заголовок и восстанавливает текст из изображения. */
+    /** Проверяет заголовок и восстанавливает текст из изображения.
+     * @param image изображение-контейнер
+     * @return восстановленный текст
+     * @throws IOException если сообщение отсутствует или повреждено */
     public static String extract(BufferedImage image) throws IOException {
         long availableBits = (long) image.getWidth() * image.getHeight() * 3;
         if (availableBits < HEADER_BYTES * 8L) throw new IOException("Изображение слишком маленькое.");
@@ -62,7 +73,10 @@ public final class StegoCodec {
         } catch (CharacterCodingException e) { throw new IOException("Повреждён текст UTF-8.", e); }
     }
 
-    /** Считывает заданное число байтов из младших разрядов изображения. */
+    /** Считывает заданное число байтов из младших разрядов изображения.
+     * @param image изображение-контейнер
+     * @param count число считываемых байтов
+     * @return извлечённые байты */
     private static byte[] readBytes(BufferedImage image, int count) {
         byte[] result = new byte[count]; long bitIndex = 0;
         outer: for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
@@ -76,7 +90,9 @@ public final class StegoCodec {
         return result;
     }
 
-    /** Каждый младший бит превращается в 0 или 255 в соответствующем канале. */
+    /** Каждый младший бит превращается в 0 или 255 в соответствующем канале.
+     * @param image исходное изображение
+     * @return изображение младших разрядов */
     public static BufferedImage visualizeBits(BufferedImage image) {
         BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {

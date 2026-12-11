@@ -28,14 +28,23 @@ import org.apache.logging.log4j.Logger;
 
 /** Окно для вложения текста в BMP и просмотра младших разрядов. */
 public final class StegoApplication extends Application {
+    /** Журнал событий приложения. */
     private static final Logger LOG = LogManager.getLogger(StegoApplication.class);
+    /** Путь исходного изображения. */
     private final TextField sourcePath = new TextField();
+    /** Путь изображения с сообщением. */
     private final TextField resultPath = new TextField();
+    /** Ввод и просмотр сообщения. */
     private final TextArea message = new TextArea();
+    /** Строка состояния операции. */
     private final Label status = new Label("Выберите исходное изображение BMP.");
+    /** Четыре области просмотра изображений и младших битов. */
     private final ImageView[] previews = {new ImageView(), new ImageView(), new ImageView(), new ImageView()};
+    /** Исходное изображение. */
     private BufferedImage original;
+    /** Изображение с сообщением. */
     private BufferedImage encoded;
+    /** Главное окно. */
     private Stage stage;
 
     /** Создаёт окно и связывает команды с обработчиками. */
@@ -52,7 +61,11 @@ public final class StegoApplication extends Application {
         LOG.info("Приложение запущено");
     }
 
-    /** Создаёт строку ввода пути и диалог выбора BMP-файла. */
+    /** Создаёт строку ввода пути и диалог выбора BMP-файла.
+     * @param caption подпись поля
+     * @param input поле пути
+     * @param save признак выбора пути сохранения
+     * @return строка элементов управления */
     private HBox pathRow(String caption, TextField input, boolean save) {
         Button browse = new Button("Обзор...");
         browse.setOnAction(event -> chooseFile(input, save));
@@ -60,7 +73,9 @@ public final class StegoApplication extends Application {
         return new HBox(8, new Label(caption), input, browse);
     }
 
-    /** Заполняет поле путём, выбранным в файловом диалоге. */
+    /** Заполняет поле путём, выбранным в файловом диалоге.
+     * @param input поле для выбранного пути
+     * @param save признак диалога сохранения */
     private void chooseFile(TextField input, boolean save) {
         FileChooser chooser = new FileChooser();
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Изображения BMP", "*.bmp"));
@@ -68,7 +83,8 @@ public final class StegoApplication extends Application {
         if (file != null) input.setText(file.getAbsolutePath());
     }
 
-    /** Формирует сетку из четырёх подписанных панелей просмотра. */
+    /** Формирует сетку из четырёх подписанных панелей просмотра.
+     * @return сетка областей просмотра */
     private GridPane imageGrid() {
         GridPane grid = new GridPane();
         grid.setHgap(8);
@@ -92,7 +108,8 @@ public final class StegoApplication extends Application {
         return grid;
     }
 
-    /** Создаёт поле сообщения, команды и строку состояния. */
+    /** Создаёт поле сообщения, команды и строку состояния.
+     * @return панель управления */
     private VBox controls() {
         message.setPrefRowCount(3);
         message.setWrapText(true);
@@ -102,7 +119,10 @@ public final class StegoApplication extends Application {
         return new VBox(6, new Label("Текст для вложения / извлечённый текст"), message, buttons, status);
     }
 
-    /** Создаёт кнопку и регистрирует действие при нажатии. */
+    /** Создаёт кнопку и регистрирует действие при нажатии.
+     * @param text подпись кнопки
+     * @param action выполняемая команда
+     * @return настроенная кнопка */
     private static Button button(String text, Runnable action) {
         Button button = new Button(text);
         button.setOnAction(event -> action.run());
@@ -111,11 +131,13 @@ public final class StegoApplication extends Application {
 
     /** Обозначает действие, которое может завершиться ошибкой ввода-вывода. */
     @FunctionalInterface private interface CheckedAction {
-        /** Выполняет выбранную операцию. */
+        /** Выполняет выбранную операцию.
+         * @throws IOException при ошибке ввода или вывода */
         void run() throws IOException;
     }
 
-    /** Выполняет действие и выводит пользователю сообщение об ошибке. */
+    /** Выполняет действие и выводит пользователю сообщение об ошибке.
+     * @param action операция ввода-вывода */
     private void runAction(CheckedAction action) {
         try {
             action.run();
@@ -131,14 +153,20 @@ public final class StegoApplication extends Application {
         }
     }
 
-    /** Получает нормализованный путь из непустого поля. */
+    /** Получает нормализованный путь из непустого поля.
+     * @param field поле с путём
+     * @return абсолютный нормализованный путь
+     * @throws IOException если поле пустое */
     private static Path path(TextField field) throws IOException {
         String value = field.getText().trim();
         if (value.isEmpty()) throw new IOException("Укажите путь к файлу.");
         return Path.of(value).toAbsolutePath().normalize();
     }
 
-    /** Проверяет сигнатуру и читает BMP стандартными средствами Java. */
+    /** Проверяет сигнатуру и читает BMP стандартными средствами Java.
+     * @param path путь к BMP
+     * @return прочитанное изображение
+     * @throws IOException если файл не является доступным изображением BMP */
     private static BufferedImage readBmp(Path path) throws IOException {
         try (InputStream input = Files.newInputStream(path)) {
             if (input.read() != 'B' || input.read() != 'M') throw new IOException("Файл не является BMP.");
@@ -148,7 +176,8 @@ public final class StegoApplication extends Application {
         return image;
     }
 
-    /** Открывает оригинал, показывает его и доступный размер сообщения. */
+    /** Открывает оригинал, показывает его и доступный размер сообщения.
+     * @throws IOException если изображение не удалось прочитать */
     private void loadOriginal() throws IOException {
         original = readBmp(path(sourcePath));
         encoded = null;
@@ -157,7 +186,8 @@ public final class StegoApplication extends Application {
         LOG.info("Оригинал BMP открыт, размер {}x{}", original.getWidth(), original.getHeight());
     }
 
-    /** Встраивает введённый текст и сохраняет отдельный BMP без перезаписи. */
+    /** Встраивает введённый текст и сохраняет отдельный BMP без перезаписи.
+     * @throws IOException если данные недопустимы или файл не удалось сохранить */
     private void embed() throws IOException {
         Path source = path(sourcePath);
         Path result = path(resultPath);
@@ -184,7 +214,8 @@ public final class StegoApplication extends Application {
         LOG.info("Сообщение вложено в BMP, размер {} байт", message.getText().getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 
-    /** Читает изображение результата и отображает восстановленный текст. */
+    /** Читает изображение результата и отображает восстановленный текст.
+     * @throws IOException если файл или сообщение не удалось прочитать */
     private void extract() throws IOException {
         BufferedImage image = readBmp(path(resultPath));
         String text = StegoCodec.extract(image);
@@ -202,7 +233,9 @@ public final class StegoApplication extends Application {
         for (int i = 0; i < previews.length; i++) previews[i].setImage(convert(images[i]));
     }
 
-    /** Преобразует пиксели BufferedImage в представление JavaFX. */
+    /** Преобразует пиксели BufferedImage в представление JavaFX.
+     * @param source исходное изображение или null
+     * @return изображение JavaFX или null */
     private static WritableImage convert(BufferedImage source) {
         if (source == null) return null;
         WritableImage image = new WritableImage(source.getWidth(), source.getHeight());
@@ -214,6 +247,7 @@ public final class StegoApplication extends Application {
     /** Фиксирует завершение работы приложения. */
     @Override public void stop() { LOG.info("Приложение завершено"); }
 
-    /** Запускает графическое приложение. */
+    /** Запускает графическое приложение.
+     * @param args аргументы командной строки */
     public static void main(String[] args) { launch(args); }
 }
